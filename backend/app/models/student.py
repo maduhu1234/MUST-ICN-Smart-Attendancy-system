@@ -1,5 +1,6 @@
 from app.core.database import Base
 from sqlalchemy import Column,String,Integer,BigInteger,DateTime
+from sqlalchemy.orm import relationship
 from datetime import datetime,timezone
 
 
@@ -14,10 +15,12 @@ class Students(Base):
 
     created_at=Column(
         DateTime(timezone=True),
-        default=datetime.now(timezone.utc)
+        default=lambda:datetime.now(timezone.utc)
         )
     updated_at=Column(
         DateTime(timezone=True),
-        default=datetime.now(timezone.utc),
+        default=lambda:datetime.now(timezone.utc),
         onupdate=datetime.now(timezone.utc)
         )
+
+    sessionattendance=relationship("SessionAttendance",back_populates="students")

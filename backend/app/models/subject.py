@@ -1,6 +1,7 @@
 from app.core.database import Base
 from sqlalchemy import Column,String,Integer,DateTime
 from datetime import datetime,timezone
+from sqlalchemy.orm import relationship
 
 
 class Subject(Base):
@@ -18,4 +19,6 @@ class Subject(Base):
         DateTime(timezone=True),
         default=datetime.now(timezone.utc),
         onupdate=datetime.now(timezone.utc)
-        )    
+        )  
+
+    session=relationship("Sessions",back_populates="subject")     

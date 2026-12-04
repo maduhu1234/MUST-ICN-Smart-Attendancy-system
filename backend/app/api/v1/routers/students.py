@@ -8,9 +8,9 @@ from typing import List
 
 router=APIRouter(prefix="/students",tags=["Students  records"])
 
-@router.post("")
-def create_students_record(data:StudentCreate,db:Session=Depends(get_db)):
-    return StudentServices.create_records(db,data)
+@router.post("/{session_token}")
+def create_students_record(session_token:str,data:StudentCreate,db:Session=Depends(get_db)):
+    return StudentServices.check_in(session_token,db,data)
 
 @router.get("/all",response_model=List[StudentResponse])
 def all_students_record(db:Session=Depends(get_db)):
