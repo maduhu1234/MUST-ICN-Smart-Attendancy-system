@@ -28,3 +28,4 @@ class User(Base):
 
 
     userrole=relationship("UserRole",back_populates="user")    
+    session=relationship("Sessions",back_populates="user")
