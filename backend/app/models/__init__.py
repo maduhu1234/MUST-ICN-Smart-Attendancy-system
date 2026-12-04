@@ -3,6 +3,7 @@ from app.models.role import Role
 from app.models.user import User
 from app.models.userrole import UserRole
 from app.models.student import Students
+from app.models.subject import Subject
 
 
-__all__=["Base","UserRole","User","Role","Students"]
+__all__=["Base","UserRole","User","Role","Students","Subject"]
