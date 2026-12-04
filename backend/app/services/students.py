@@ -1,26 +1,66 @@
 from sqlalchemy.orm import Session
 from app.schemas.student import StudentCreate
 from app.models.student import Students
+from app.models.session import Sessions
+from app.models.attendancesession import SessionAttendance
 from fastapi import HTTPException,status
-
+from datetime import datetime,timezone
 class StudentServices:
     @staticmethod
-    def create_records(db:Session,data:StudentCreate):
-        existstudent=db.query(Students).filter(Students.regNo==data.regNo).first()
-        if existstudent:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail="student already exist")
-        student=Students(
-            full_name=data.full_name,
-            regNo=data.regNo
-        )    
+    def check_in(session_token:str,db:Session,data:StudentCreate):
+        #find session using session token
+        session=db.query(Sessions).filter(Sessions.session_token==session_token).first()
+        if not session:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail="invalid attendace link")
+        if not session.status:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,detail=("Attendace Session closed"))
 
-        db.add(student)
+        #check expiration
+        now=datetime.now(timezone.utc)
+
+        if not session.expire_at or session.expire_at <=now:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,detail="attendance has expired")
+        #finf students
+        student=db.query(Students).filter(Students.regNo==data.regNo).first()
+
+        if not student:
+            #if not present created new student
+            student=Students(
+                full_name=data.full_name,
+                regNo=data.regNo
+            )    
+            db.add(student)
+            db.flush()
+        student.full_name=data.full_name
         db.commit()
-        db.refresh(student)
+        db.refresh(student)    
+        try:
+            existattendance=db.query(
+                SessionAttendance).filter(
+                    SessionAttendance.student_id==student.id,
+                    SessionAttendance.session_id==session.id).first()
+            if existattendance:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail="you have alredy check in")
+            attendance=SessionAttendance(
+                student_id=student.id,
+                session_id=session.id,
+                signature=data.signature
+            )
 
-        return {
-            "message":"congraturation checked in "
-        }
+            db.add(attendance)
+            db.commit()
+            db.refresh(attendance)
+
+            return {
+                "message":"congraturation checked in "
+            }
+        except HTTPException:
+            db.rollback()
+            raise
+
+        except Exception:
+            db.rollback()
+            raise
 
 
     @staticmethod
