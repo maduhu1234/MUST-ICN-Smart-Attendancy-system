@@ -1,11 +1,12 @@
 from fastapi import FastAPI
 from app.core.config import settings
-from app.api.v1.routers import roleseed,user,auth
+from app.api.v1.routers import roleseed,user,auth,students
 
 
 app=FastAPI(title=settings.APP_NAME)
 app.include_router(auth.router)
 app.include_router(user.router)
+app.include_router(students.router)
 app.include_router(roleseed.router)
 
 @app.get("/health",tags=["Test Health"])
