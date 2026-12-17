@@ -4,37 +4,65 @@ from app.models.student import Students
 from app.models.session import Sessions
 from app.models.attendancesession import SessionAttendance
 from fastapi import HTTPException,status
+from sqlalchemy.exc import IntegrityError
 from datetime import datetime,timezone
 class StudentServices:
+
     @staticmethod
-    def check_in(session_token:str,db:Session,data:StudentCreate):
-        #find session using session token
+    def closed_expired_session(db:Session):
+        now=datetime.now(timezone.utc)
+        expired_session=db.query(Sessions).filter(
+            Sessions.status=="Open",
+            Sessions.expire_at<=now).update({
+                Sessions.status:"Closed"},synchronize_session=False)
+
+        db.commit()
+        return expired_session
+    
+    @staticmethod
+    def attandance_page(session_token,db:Session):
         session=db.query(Sessions).filter(Sessions.session_token==session_token).first()
         if not session:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail="invalid attendace link")
-        if not session.status:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail="atendace session not found")
+        if session.status != "Open":
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,detail=("Attendace Session closed"))
-
-        #check expiration
         now=datetime.now(timezone.utc)
-
         if not session.expire_at or session.expire_at <=now:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,detail="attendance has expired")
-        #finf students
-        student=db.query(Students).filter(Students.regNo==data.regNo).first()
-
-        if not student:
-            #if not present created new student
-            student=Students(
-                full_name=data.full_name,
-                regNo=data.regNo
-            )    
-            db.add(student)
-            db.flush()
-        student.full_name=data.full_name
-        db.commit()
-        db.refresh(student)    
+        return{
+            "message":"Attendance is available",
+            "subject_id":session.subject_id,
+            "session_token":session.session_token
+        }
+    @staticmethod
+    def check_in(session_token:str,db:Session,data:StudentCreate):
         try:
+            #find session using session token
+            session=db.query(Sessions).filter(Sessions.session_token==session_token).first()
+            if not session:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail="invalid attendace link")
+            if session.status!="Open":
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,detail=("Attendace Session closed"))
+
+            #check expiration
+            now=datetime.now(timezone.utc)
+
+            if not session.expire_at or session.expire_at <=now:
+                session.status="Closed"
+                db.commit()
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,detail="attendance has expired")
+            #finf students
+            student=db.query(Students).filter(Students.regNo==data.regNo).first()
+
+            if not student:
+                #if not present created new student
+                student=Students(
+                    full_name=data.full_name,
+                    regNo=data.regNo
+                )    
+                db.add(student)
+                db.flush()   
+        
             existattendance=db.query(
                 SessionAttendance).filter(
                     SessionAttendance.student_id==student.id,
@@ -50,14 +78,19 @@ class StudentServices:
             db.add(attendance)
             db.commit()
             db.refresh(attendance)
+            if not session.expire_at or session.expire_at <=now:
+                attendance.status="Closed"
+                db.commit()
+                db.refresh(attendance)            
 
             return {
                 "message":"congraturation checked in "
             }
-        except HTTPException:
+        except IntegrityError:
             db.rollback()
-            raise
-
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Attendance recorf already exist or registration number is already used")
         except Exception:
             db.rollback()
             raise

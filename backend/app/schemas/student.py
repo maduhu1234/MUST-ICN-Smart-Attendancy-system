@@ -14,3 +14,7 @@ class StudentResponse(BaseModel):
     regNo:int
     created_at:datetime
     updated_at:datetime
+
+class attendanceStudentsResponse(BaseModel):
+    full_name:str
+    regNo:int
