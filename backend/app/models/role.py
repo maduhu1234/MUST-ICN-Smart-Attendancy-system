@@ -12,13 +12,13 @@ class Role(Base):
 
     created_at=Column(
         DateTime(timezone=True),
-        default=datetime.now(timezone.utc)
+        default=lambda:datetime.now(timezone.utc)
         )
     
     updated_at=Column(
         DateTime(timezone=True),
-        default=datetime.now(timezone.utc),
-        onupdate=datetime.now(timezone.utc)
+        default=lambda:datetime.now(timezone.utc),
+        onupdate=lambda:datetime.now(timezone.utc)
         )
 
     userrole=relationship("UserRole",back_populates="role")    

@@ -4,9 +4,17 @@ from sqlalchemy.orm import Session
 from app.services.students import StudentServices
 from app.schemas.student import StudentCreate,StudentResponse
 from typing import List
+from fastapi.responses import HTMLResponse
 
 
 router=APIRouter(prefix="/students",tags=["Students  records"])
+
+@router.get("/check-in/{session_token}")
+def attendance_page(
+    session_token:str,
+    db:Session=Depends(get_db)
+):
+    return StudentServices.attandance_page(session_token,db)
 
 @router.post("/{session_token}")
 def create_students_record(session_token:str,data:StudentCreate,db:Session=Depends(get_db)):
